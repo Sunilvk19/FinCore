@@ -1,0 +1,37 @@
+
+server:
+  port: 8081
+
+spring:
+  application:
+    name: customer-service
+
+  profiles:
+    default: local
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          public-key-location: classpath:keys/public-key.pem
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: customer-service
+    description: "FinCore expense tracker"
+    version: "1.0.0"
+    author: "Sunil"

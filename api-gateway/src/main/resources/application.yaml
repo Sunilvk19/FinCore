@@ -1,0 +1,59 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allowedOrigins:
+                  - "${FRONTEND_ORIGIN:http://localhost:5173}"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - PATCH
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders:
+                  - "*"
+                allowCredentials: true
+
+          routes:
+            - id: auth-service-route
+              uri: lb://auth-service
+              predicates:
+                - Path=/auth/**
+
+            - id: customer-service-route
+              uri: lb://customer-service
+              predicates:
+                - Path=/customers/**
+              filters:
+                - RewritePath=/customers(?<segment>/?.*), /api/v1/customers$\{segment}
+
+            - id: expense-service-route
+              uri: lb://expense-service
+              predicates:
+                - Path=/expenses/**
+              filters:
+                - RewritePath=/expenses(?<segment>/?.*), /api/v1/expenses$\{segment}
+
+            - id: budget-service-route
+              uri: lb://budget-service
+              predicates:
+                - Path=/budgets/**
+              filters:
+                - RewritePath=/budgets(?<segment>/?.*), /$\{segment}
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true

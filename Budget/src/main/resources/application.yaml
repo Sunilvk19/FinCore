@@ -1,0 +1,41 @@
+
+server:
+  port: 8085
+
+spring:
+  application:
+    name: budget-service
+
+  profiles:
+    default: local
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          public-key-location: classpath:keys/public.pem
+
+services:
+  expense:
+    base-url: ${EXPENSE_SERVICE_URL:http://localhost:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: budget-service
+    description: "FinCore expense tracker"
+    version: "1.0.0"
+    author: "Sunil"

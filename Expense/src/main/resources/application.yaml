@@ -1,0 +1,40 @@
+
+spring:
+  application:
+    name: expense-service
+
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+
+  cache:
+    type: redis
+    redis:
+      time-to-live: 10m
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          public-key-location: classpath:keys/public-key.pem
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: expense-service
+    description: "FinCore expense microservice"
+    version: "1.0.0"
+    author: "Sunil"
