@@ -9,6 +9,7 @@ import com.sunil.expense.repository.ExpenseRepository;
 import com.sunil.expense.service.ExpenseService;
 import com.sunil.expense.specification.ExpenseSpecification;
 import lombok.AllArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -117,6 +118,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
+    @Cacheable(value = "expenseSummary", key = "#p0 + ':' + #p1 + ':' + #p2 ':' + #p3")
     @Transactional(readOnly = true)
     public BigDecimal getTotalExpenses(String ownerAuthUserId,
                                        String category,
