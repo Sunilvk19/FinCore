@@ -1,9 +1,7 @@
 
 package com.example.budget.controller;
 
-import com.example.budget.dto.BudgetOverviewResponse;
-import com.example.budget.dto.BudgetRequest;
-import com.example.budget.dto.BudgetResponse;
+import com.example.budget.dto.*;
 import com.example.budget.service.BudgetService;
 import com.example.budget.utility.ResponseStructure;
 import com.example.budget.utility.RestResponseBuilder;
@@ -125,5 +123,14 @@ public class BudgetController {
                 "Budget overview fetched successfully",
                 budgetOverviewResponses
         );
+    }
+    @PostMapping("/affordability")
+    public ResponseEntity<ResponseStructure<AffordabilityResponse>> checkAffordability(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody AffordabilityRequest request
+            ){
+        AffordabilityResponse response = budgetService.checkAffordability(jwt.getSubject(),
+                jwt.getTokenValue(),request);
+        return restResponseBuilder.success(HttpStatus.OK,"Affordability checked", response);
     }
 }

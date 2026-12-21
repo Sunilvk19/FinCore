@@ -21,6 +21,7 @@ const Navbar = () => {
           { to: "/dashboard", label: "Dashboard" },
           { to: "/transactions", label: "Transactions" },
           { to: "/budgets", label: "Budgets" },
+          { to: "/afford", label: "Can I afford?"},
         ]
       : [{ to: "/admin/customers", label: "Customers" }]),
     ...(!isAdmin ? [{ to: "/profile", label: "Profile" }] : []),

@@ -1,24 +1,26 @@
-
 package com.example.budget.serviceImpl;
 
 import com.example.budget.client.ExpenseClient;
-import com.example.budget.dto.BudgetOverviewResponse;
-import com.example.budget.dto.BudgetRequest;
-import com.example.budget.dto.BudgetResponse;
+import com.example.budget.dto.*;
 import com.example.budget.entity.Budget;
 import com.example.budget.exception.UserBudgetNotFoundException;
 import com.example.budget.repository.BudgetRepository;
 import com.example.budget.service.BudgetService;
-
+import com.example.budget.utility.BudgetForecastCalculator;
 import lombok.RequiredArgsConstructor;
-
+import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -26,6 +28,13 @@ public class BudgetServiceImpl implements BudgetService {
 
     private final BudgetRepository repository;
     private final ExpenseClient expenseClient;
+
+    @Value("${app.timezone:Asia/Kolkata}")
+    private String timezone;
+
+    private LocalDate today(){
+        return LocalDate.now(ZoneId.of(timezone));
+    }
 
     // Convert request DTO into Budget entity
     private Budget toEntity(BudgetRequest request, String ownerAuthUserId) {
@@ -65,7 +74,8 @@ public class BudgetServiceImpl implements BudgetService {
             BigDecimal totalSpent,
             BigDecimal remaining,
             BigDecimal percentage,
-            String status) {
+            String status,
+            BudgetForecast forecast) {
 
         return new BudgetOverviewResponse(
                 budget.getId(),
@@ -79,7 +89,8 @@ public class BudgetServiceImpl implements BudgetService {
                 budget.getPeriod(),
                 budget.getStartDate(),
                 budget.getEndDate(),
-                budget.getCurrencyCode()
+                budget.getCurrencyCode(),
+                forecast
         );
     }
 
@@ -242,7 +253,7 @@ public class BudgetServiceImpl implements BudgetService {
 
         List<Budget> budgets =
                 repository.findAllByOwnerAuthUserId(ownerAuthUserId);
-
+        LocalDate today = today();
         return budgets.stream()
                 .map(budget -> {
 
@@ -256,19 +267,51 @@ public class BudgetServiceImpl implements BudgetService {
                         );
                     }
 
-                    // Retrieve expenses from Expense Service
-                    BigDecimal totalSpent = expenseClient.getTotalExpenses(
-                            budget.getCategory(),
-                            budget.getStartDate(),
-                            budget.getEndDate(),
-                            token
-                    );
+                    if (budget.getStartDate() == null ||
+                            budget.getEndDate() == null ||
+                            budget.getStartDate().isAfter(budget.getEndDate())) {
+                        throw new IllegalStateException(
+                                "Budget start date must be on or before end date"
+                        );
+                    }
+
+                    BigDecimal totalSpent;
+                    try {
+                        // Retrieve expenses from Expense Service
+                        totalSpent = expenseClient.getTotalExpenses(
+                                budget.getCategory(),
+                                budget.getStartDate(),
+                                budget.getEndDate(),
+                                token
+                        );
+                    } catch (RuntimeException exception) {
+
+                        log.error(
+                                "Expense Service call failed for budget: {}, category: {}",
+                                budget.getName(),
+                                budget.getCategory(),
+                    exception
+            );
+
+            return toOverviewResponse(
+                    budget,
+                    null,
+                    null,
+                    null,
+                    "UNAVAILABLE",
+                    null
+            );
+        }
 
                     if (totalSpent == null ||
                             totalSpent.compareTo(BigDecimal.ZERO) < 0) {
-
-                        throw new IllegalStateException(
-                                "Invalid expense summary received from Expense Service"
+                        return toOverviewResponse(
+                                budget,
+                                null,
+                                null,
+                                null,
+                                "UNAVAILABLE",
+                                null
                         );
                     }
 
@@ -302,9 +345,67 @@ public class BudgetServiceImpl implements BudgetService {
                             totalSpent,
                             remaining,
                             percentage,
-                            status
+                            status,
+                            BudgetForecastCalculator.forecast(
+                                    amountLimit,
+                                    totalSpent,
+                                    budget.getStartDate(),
+                                    budget.getEndDate(),
+                                    today
+                            )
                     );
                 })
                 .toList();
     }
+
+    @Override
+    public AffordabilityResponse checkAffordability(@Nullable String ownerAuthUserId, String tokenValue, AffordabilityRequest request) {
+        String category = request.category().trim();
+        LocalDate today = today();
+
+        List<AffordabilityImpact> impacts = getBudgetOverview(ownerAuthUserId, tokenValue).stream()
+                .filter(b -> b.category() != null && b.category().trim().equalsIgnoreCase(category))
+                .filter(b -> BudgetForecastCalculator.isActive(b.startDate(), b.endDate(), today))
+                .map(b -> BudgetForecastCalculator.assess(
+                        b.budgetId(), b.name(), b.currencyCode(),
+                        b.budgetLimit(), b.totalSpent(), b.startDate(), b.endDate(), today,
+                        request.amount()
+                )).toList();
+        String normalized = category.toUpperCase();
+        if(impacts.isEmpty()){
+            return new AffordabilityResponse(
+                    "NO_BUDGET",
+                    "No active budget tracks " + normalized + ", so there is nothing to check this purchase against. "
+                    + "Create a budget for it to get a verdict.",
+                    normalized, request.amount(), impacts
+            );
+        }
+        String verdict = impacts.stream()
+                .map(AffordabilityImpact::verdict)
+                .reduce(BudgetForecastCalculator.YES, BudgetForecastCalculator::worst);
+
+        AffordabilityImpact deciding = impacts.stream()
+                .filter(i -> i.verdict().equals(verdict))
+                .min(Comparator.comparing(AffordabilityImpact::remainingAfter))
+                .orElseThrow();
+
+        return new AffordabilityResponse(verdict, message(verdict, deciding), normalized, request.amount(), impacts);
+    }
+
+    private String message(String verdict, AffordabilityImpact i) {
+        String cur = i.currencyCode() + " ";
+        String name = "\"" + i.budgetName() + "\"";
+        return switch (verdict) {
+            case BudgetForecastCalculator.NO -> "This would put " + name + " over its limit by "
+                    + cur + i.remainingAfter().abs().toPlainString() + ".";
+            case BudgetForecastCalculator.RISKY -> name + " would be " + i.percentageUsedAfter().toPlainString()
+                    + "% used" + (i.projectedExhaustionDateAfter() != null
+                    ? " and, at your current pace, would run out on " + i.projectedExhaustionDateAfter() + "."
+                    : ".");
+            default -> name + " would still have " + cur + i.remainingAfter().toPlainString()
+                    + " left (about " + cur + i.safeDailySpendAfter().toPlainString() + " per day for the "
+                    + "remaining " + Math.max(i.daysLeft(), 1) + " day(s)).";
+        };
+    }
+
 }

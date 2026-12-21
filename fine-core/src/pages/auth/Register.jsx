@@ -1,6 +1,5 @@
-
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { Alert, Button, Field, Input } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { registerUser } from "../../services/authService";
@@ -8,8 +7,7 @@ import { getErrorMessage } from "../../utils/errors";
 import AuthShell from "./AuthShell";
 
 const Register = () => {
-  const { isAuthenticated } = useAuth();
-  const navigate = useNavigate();
+  const { isAuthenticated, signIn } = useAuth();
 
   const [form, setForm] = useState({
     email: "",
@@ -19,10 +17,16 @@ const Register = () => {
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [justRegistered, setJustRegistered] = useState(false);
 
-  // Already logged-in users should go to dashboard.
+  // Logged-in users leave this page. A brand-new user goes to /profile (customer-service needs a
+  // profile before the dashboard works); someone who was already signed in goes to the dashboard.
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return justRegistered ? (
+      <Navigate to="/profile" replace state={{ firstTime: true }} />
+    ) : (
+      <Navigate to="/dashboard" replace />
+    );
   }
 
   const onChange = (e) => {
@@ -51,19 +55,16 @@ const Register = () => {
     setError("");
 
     try {
-      // Create the customer account.
-      // Do not call signIn() here.
-      await registerUser({
+      // auth-service returns { token, userResponse } on register, exactly like login,
+      // so the new user is signed in straight away (no second password prompt).
+      const auth = await registerUser({
         email: form.email.trim(),
         password: form.password,
         confirmPassword: form.confirmPassword,
       });
 
-      // Registration successful: redirect to login.
-      navigate("/login", {
-        replace: true,
-        state: { firstTime: true },
-      });
+      setJustRegistered(true);
+      signIn(auth); // isAuthenticated flips and the guard above redirects to /profile
 
     } catch (err) {
       setError(

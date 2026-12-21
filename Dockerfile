@@ -7,7 +7,8 @@ WORKDIR /app
 
 COPY . .
 
-RUN test -n "${SERVICE}" && mvn -f "${SERVICE}/pom.xml" clean package -DskipTests
+RUN test -n "${SERVICE}" && \
+    mvn -f "${SERVICE}/pom.xml" clean package -DskipTests
 
 FROM eclipse-temurin:25-jre
 

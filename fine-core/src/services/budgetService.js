@@ -18,3 +18,6 @@ export const deleteBudget = async (id) => (await api.delete(`/budgets/${id}`)).d
 
 export const getBudgetOverview = async () =>
     (await api.get("/budgets/overview")).data.data ?? [];
+
+export const checkAffordability = async (payload) => 
+(await api.post("/budgets/affordability", payload)).data.data;

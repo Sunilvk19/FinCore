@@ -10,6 +10,7 @@ import Transactions from "../pages/transactions/Transactions";
 import Budgets from "../pages/budgets/Budgets";
 import Profile from "../pages/profile/Profile";
 import AdminCustomers from "../pages/admin/AdminCustomers";
+import CanIAfford from "../pages/afford/CanIAfford";
 
 const Home = () => {
   const { user } = useAuth();
@@ -28,6 +29,7 @@ const AppRoutes = () => (
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/transactions" element={<Transactions />} />
       <Route path="/budgets" element={<Budgets />} />
+      <Route path="/afford" element={<CanIAfford />} />
       <Route path="/profile" element={<Profile />} />
     </Route>
 

@@ -23,6 +23,7 @@ import {
 import { getErrorMessage } from "../../utils/errors";
 import { formatDate, formatMoney, titleCase } from "../../utils/format";
 import BudgetForm from "./BudgetForm";
+import ForecastLine from "./ForecastLine";
 
 const Budgets = () => {
   const { profile } = useProfile();
@@ -198,6 +199,8 @@ const Budgets = () => {
                               <p className="text-xs text-slate-400">
                                 {percentage.toFixed(2)}% of budget used
                               </p>
+
+                              <ForecastLine budget={b} />
                             </div>
                         )}
 

@@ -18,6 +18,7 @@ public record BudgetOverviewResponse(
         BudgetPeriod period,
         LocalDate startDate,
         LocalDate endDate,
-        String currencyCode
+        String currencyCode,
+        BudgetForecast forecast
 ) {
 }
